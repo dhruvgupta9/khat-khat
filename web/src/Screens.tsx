@@ -3,7 +3,7 @@ import { sessionApi, ApiError, doorPath, read, reason, save, type Failure, type 
 import { useDoor } from './useDoor'
 import { clock, useSession, type Sample } from './useSession'
 import { ErrorNote, Icon, Page, useWords, Waiting } from './ui'
-import { playKnock, useAudio, useKnock, useWakeLock, type Sound } from './knock'
+import { playKnock, useAudio, useKnock, useVoice, useWakeLock, type Sound } from './knock'
 
 interface RecordOfStart {
   body: StartBody
@@ -99,6 +99,7 @@ function Before({ door: id, start, sound }: {
   const { t, lang } = useWords()
   const [name, setName] = useState(() => read(nameKey, ''))
   const [seconds, setSeconds] = useState(480)
+  useVoice(lang, sound)
   const stopPreview = useRef<() => void>(undefined)
   useEffect(() => () => stopPreview.current?.(), [])
   const times = [300, 480, 600, 900]

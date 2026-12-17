@@ -71,17 +71,21 @@ function knock(audio: AudioContext, at: number) {
   }
 }
 
-export function useKnock(open: boolean, active: boolean, lang: Lang, sound: Sound) {
-  const { prepare, enable, running, unavailable } = sound
+// Loaded early, so the voice still plays if the connection drops later.
+export function useVoice(lang: Lang, { prepare, unavailable }: Sound) {
   useEffect(() => {
-    if (!open || unavailable) return
-    const audio = prepare()
+    const audio = unavailable ? undefined : prepare()
     if (audio && !recordings.has(lang)) {
       void fetch('/audio/knock-' + lang + '.mp3').then(async response => {
         if (response.ok) recordings.set(lang, await audio.decodeAudioData(await response.arrayBuffer()))
       }).catch(() => { /* Speech synthesis is the fallback. */ })
     }
-  }, [open, lang, prepare, unavailable])
+  }, [lang, prepare, unavailable])
+}
+
+export function useKnock(open: boolean, active: boolean, lang: Lang, sound: Sound) {
+  const { prepare, enable, running, unavailable } = sound
+  useVoice(lang, sound)
 
   useEffect(() => {
     if (!open || running || unavailable) return

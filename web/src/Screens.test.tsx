@@ -175,6 +175,7 @@ it('previews one pair of knocks and a voice without sending any request or start
   const speak = vi.fn()
   vi.stubGlobal('speechSynthesis', { speak, cancel: vi.fn() })
   vi.stubGlobal('SpeechSynthesisUtterance', class { constructor(public text: string) {} })
+  fetchMock.mockImplementation(async () => json({}, 404))
   await prepare()
   fetchMock.mockClear()
   await click('Test the sound')
@@ -301,4 +302,18 @@ it('keeps the rescue instructions and safe action when another contact claims', 
   expect(node.querySelector('a')?.href).toBe('tel:112')
   expect(button('They are safe').disabled).toBe(false)
   expect(node.textContent).not.toContain("I can't go")
+})
+
+// Last, because a loaded recording is kept for the whole page.
+it('loads the recorded voice before starting and plays it instead of speech synthesis', async () => {
+  const audio = Object.assign(suspendedAudio(), { decodeAudioData: vi.fn(async () => ({})) })
+  const speak = vi.fn()
+  vi.stubGlobal('speechSynthesis', { speak, cancel: vi.fn() })
+  fetchMock.mockImplementation(async () => new Response('voice'))
+  await prepare()
+  expect(fetchMock).toHaveBeenCalledWith('/audio/knock-en.mp3')
+  await click('Test the sound')
+  await act(async () => { await vi.advanceTimersByTimeAsync(1000) })
+  expect(audio.createBufferSource).toHaveBeenCalledTimes(3)
+  expect(speak).not.toHaveBeenCalled()
 })
