@@ -18,8 +18,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).parent
 ENV = ROOT / ".env"
-REGION, STACK, APP, BRANCH = "ap-south-1", "khatkhat", "khat-khat", "main"
-AWS = shutil.which("aws") or r"C:\Program Files\Amazon\AWSCLIV2\aws.exe"
+REGION, STACK, APP, BRANCH = "ap-southeast-2", "khatkhat", "khat-khat", "main"
+AWS = shutil.which("aws") or next(  # a terminal opened before the install does not know the path yet
+    (str(p) for base in ("ProgramFiles", "LOCALAPPDATA") for p in [
+        Path(os.environ.get(base, ""), "Amazon/AWSCLIV2/aws.exe"),
+        Path(os.environ.get(base, ""), "Programs/Amazon/AWSCLIV2/aws.exe")] if p.exists()), "aws")
 
 
 def aws(*args, quiet=False):

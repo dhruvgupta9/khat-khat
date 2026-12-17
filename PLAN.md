@@ -60,7 +60,7 @@ CloudWatch: alarm delay and failed deliveries
 
 Session states: `ARMED -> KNOCKING -> ALERTING -> CLAIMED -> SAFE`. "I'm fine" returns to `ARMED` with a new check time, "I'm out" ends at `SAFE`, and an expired claim returns to `ALERTING`.
 
-Stack: Python Lambdas, AWS SAM, React + Vite, region `ap-south-1`.
+Stack: Python Lambdas, AWS SAM, React + Vite, region `ap-southeast-2` (Sydney, the region AWS gave the project).
 
 ## Scope
 
