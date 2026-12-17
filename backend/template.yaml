@@ -1,0 +1,84 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: Khat-Khat backend
+
+Parameters:
+  WebUrl: {Type: String, Description: Where the web app is hosted}
+  TelegramBot: {Type: String, Description: Bot username without the @}
+  TelegramToken: {Type: String, NoEcho: true}
+  LinkSecret: {Type: String, NoEcho: true, MinLength: 32}
+  WebhookSecret: {Type: String, NoEcho: true, MinLength: 32}
+
+Globals:
+  Function:
+    Runtime: python3.13
+    Architectures: [arm64]
+    MemorySize: 512
+    Timeout: 25
+    CodeUri: .
+    Environment:
+      Variables:
+        TABLE: !Ref Table
+        WEB_URL: !Ref WebUrl
+        TELEGRAM_BOT: !Ref TelegramBot
+        TELEGRAM_TOKEN: !Ref TelegramToken
+        LINK_SECRET: !Ref LinkSecret
+        WEBHOOK_SECRET: !Ref WebhookSecret
+
+Resources:
+  Table:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - {AttributeName: pk, AttributeType: S}
+        - {AttributeName: sk, AttributeType: S}
+      KeySchema:
+        - {AttributeName: pk, KeyType: HASH}
+        - {AttributeName: sk, KeyType: RANGE}
+      TimeToLiveSpecification: {AttributeName: ttl, Enabled: true}
+
+  Http:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      DefaultRouteSettings: {ThrottlingBurstLimit: 50, ThrottlingRateLimit: 25}
+      CorsConfiguration:
+        AllowOrigins: ["*"]
+        AllowHeaders: [authorization, content-type]
+        AllowMethods: [GET, POST, DELETE]
+
+  ApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: khatkhat.aws.api
+      Environment:
+        Variables: {STATE_MACHINE_ARN: !Ref Timer}
+      Policies:
+        - DynamoDBCrudPolicy: {TableName: !Ref Table}
+        - StepFunctionsExecutionPolicy: {StateMachineName: !GetAtt Timer.Name}
+      Events:
+        Any:
+          Type: HttpApi
+          Properties: {ApiId: !Ref Http, Path: "/{proxy+}", Method: ANY}
+
+  TimerFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: khatkhat.aws.timer
+      Policies:
+        - DynamoDBCrudPolicy: {TableName: !Ref Table}
+
+  # One execution per bath. It sleeps until the next deadline, then asks the
+  # Lambda what to do. It must never give up while someone may be in trouble.
+  Timer:
+    Type: AWS::Serverless::StateMachine
+    Properties:
+      Type: STANDARD
+      Policies:
+        - LambdaInvokePolicy: {FunctionName: !Ref TimerFunction}
+      DefinitionUri: timer.asl.json
+      DefinitionSubstitutions: {TimerFunctionArn: !GetAtt TimerFunction.Arn}
+
+Outputs:
+  ApiUrl: {Value: !GetAtt Http.ApiEndpoint}
+  StateMachine: {Value: !Ref Timer}
