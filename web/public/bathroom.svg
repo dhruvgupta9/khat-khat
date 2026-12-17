@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 484" fill="none" stroke="#182b42" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Tiled wall and skirting -->
+  <path fill="#f7e8c9" stroke="none" d="M20 424V250a230 230 0 0 1 460 0v174z"/>
+  <path fill="#c8dfe4" stroke="none" d="M20 252h460v169H20z"/>
+  <path stroke="#95b5c3" stroke-width="2.4" d="M20 253h460M20 295h460M20 337h460M20 379h460M47 253v162m43-162v162m43-162v162m215-162v162m43-162v162m43-162v162m43-162v162"/>
+  <path fill="#fffbef" d="M19 407h462v16H19" stroke-width="3"/>
+  <path d="M6 424h488"/>
+  <ellipse stroke="none" fill="#edddbc" cx="245" cy="443" rx="213" ry="16"/>
+  <!-- Painted wooden door -->
+  <rect x="128" y="51" width="236" height="371" rx="4" fill="#192d42"/>
+  <rect x="121" y="44" width="236" height="379" rx="5" fill="#fff8e5"/>
+  <path fill="#dfaf68" d="M135 423V58h207v365z"/>
+  <path fill="#ffc345" d="M142 421V66h200v355z"/>
+  <path d="M121 45l14 13m221-13-14 13" stroke-width="2.5"/>
+  <path d="M143 68h197M143 68v350" stroke="#ffdf82" stroke-width="4"/>
+  <rect x="162" y="87" width="158" height="167" rx="6" fill="#ffe5a2"/>
+  <rect x="171" y="96" width="140" height="149" rx="3" fill="#a9d5e4"/>
+  <path d="M185 194l84-84m-28 78 56-56m-109 89 35-35" stroke="#eaf6ed" stroke-width="8"/>
+  <path d="M172 144h138m-138 54h138" stroke-width="9"/>
+  <path d="M174 144h134m-134 54h134" stroke="#fff5d6" stroke-width="4"/>
+  <rect x="162" y="286" width="158" height="113" rx="5" fill="#ffda77"/>
+  <path d="M170 295h141v95H170z" fill="#ffc345" stroke="#ad6819" stroke-width="3"/>
+  <path d="M168 393h145v-98" stroke="#fff0b7" stroke-width="3"/>
+  <path d="M135 119h8v24h-8zm0 209h8v24h-8z" fill="#52647a" stroke-width="3"/>
+  <g transform="rotate(-5 241 169)">
+    <path d="M209 153l32-29 32 29" stroke-width="3"/>
+    <circle cx="241" cy="124" r="4" fill="#ffcb57"/>
+    <rect x="204" y="151" width="74" height="46" rx="8" fill="#233c55"/>
+    <path d="M241 157c-3 6-12 15-12 21a12 12 0 0 0 24 0c0-6-9-15-12-21" fill="#fffbef" stroke="none"/>
+    <path d="M234 178q0 5 5 6" stroke="#7ea4b5" stroke-width="3"/>
+  </g>
+  <rect x="303" y="258" width="23" height="48" rx="11.5" fill="#fff0ba"/>
+  <circle cx="315" cy="271" r="13" fill="#496482"/>
+  <path d="M312 266h-34a6 6 0 0 0 0 12h34a6 6 0 0 0 0-12z" fill="#fffbef"/>
+  <path d="M314 290v5"/>
+  <!-- The double knock -->
+  <path d="M376 87l16-27M390 106l40-14M391 129l28 7" stroke-width="8"/>
+  <path d="M100 162l-17-17m9 39-34-5m37 28-19 10" stroke-width="7"/>
+  <!-- Towel on rail -->
+  <path d="M382 214h80" stroke-width="10"/>
+  <circle cx="382" cy="214" r="6" fill="#fff8df"/><circle cx="462" cy="214" r="6" fill="#fff8df"/>
+  <path d="M392 222q-1-15 10-15h38q10 0 10 12l4 83h-56z" fill="#466786"/>
+  <path d="M389 315l3-95q0-13 11-13h37q-8 0-8 13l3 95z" fill="#7099b8"/>
+  <path d="M392 289h40m-40 9h40" stroke="#fff2c9" stroke-width="5"/>
+  <path d="M395 316v5m9-5v5m9-5v5m9-5v5m9-5v5" stroke-width="3"/>
+  <!-- Rubber plant -->
+  <g stroke-width="3.5">
+    <path d="M86 370Q73 310 85 271m3 88q5-37 38-60m-45 51q-4-39-34-55m49 66q13-17 35-21"/>
+    <path d="M82 307C63 294 56 257 85 240c16 16 22 46-3 67Z" fill="#587f97"/>
+    <path d="M68 319C40 322 19 301 20 275c27 0 46 14 48 44Z" fill="#89b6c7"/>
+    <path d="M99 333c-4-25 16-54 48-51 0 25-17 46-48 51Z" fill="#42627d"/>
+    <path d="M74 355c-20 8-42 2-56-23 21-9 44-6 56 23Z" fill="#42627d"/>
+    <path d="M100 356c7-19 34-30 53-21-6 21-30 31-53 21Z" fill="#88b1c8"/>
+    <path d="M82 307l2-42m-16 54-29-28m60 42 30-35m-55 57-37-15m63 16 36-13" stroke-width="2.6"/>
+  </g>
+  <path d="M45 370h80l-10 59q-2 9-10 9H65q-9 0-10-9z" fill="#e88e46"/>
+  <path d="M49 381h71l-1 7H50z" fill="#ba632e" stroke="none"/>
+  <rect x="38" y="362" width="93" height="17" rx="5" fill="#ffb65f"/>
+  <path d="M56 402h58m-55 10h53" stroke="#ffe3a6" stroke-width="5"/>
+  <!-- Woven bath mat -->
+  <path d="M164 434h180l27 27H136z" fill="#749ebc"/>
+  <path d="M179 436l-20 23m33-23-17 23m152-23 21 23m-34-23 17 23" stroke="#fff5da" stroke-width="5"/>
+  <path d="M164 434h180l27 27H136zm-7 7-10-1m4 7-10-1m4 7-10-1m216-11 10-1m-4 7 10-1m-4 7 10-1" stroke-width="3"/>
+</svg>
