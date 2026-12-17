@@ -14,6 +14,12 @@ from .store import Conflict, update_session
 MAX_CONTACTS = 5
 MAX_TRIES = 5
 RETRY_MS = 3_000
+GRACE_MS = 20_000  # how late a timer may be before the watchdog steps in
+
+# The demo tells the whole story in half a minute, and nobody is messaged.
+DEMO = core.Timings(knock=15_000, claim=120_000, repeat=30_000, max_rounds=2)
+DEMO_CHECK = 15_000
+DEMO_NAMES = {"en": ("Upstairs bathroom", "Asha", "Ravi"), "hi": ("ऊपर का बाथरूम", "आशा", "रवि")}
 
 
 def digest(text):
@@ -116,24 +122,40 @@ class Service:
 
     def arm(self, door, body):
         d = self._door(door)
-        request_id, key = text_field(body, "requestId", 100), text_field(body, "batherKey", 200)
-        bather = text_field(body, "bather")
-        if len(key) < 32:
-            raise Refused("bad_request", "batherKey is too short.", 400)
         seconds = body.get("checkAfterSeconds")
         if type(seconds) is not int or not 20 <= seconds <= 1800:
             raise Refused("bad_request", "checkAfterSeconds must be 20 to 1800.", 400)
+
+        def contacts():
+            linked = [c for c in self._contacts(door) if c["chatId"]]
+            if not linked:
+                raise Refused("no_contacts", "Nobody is set up to receive alerts yet.")
+            return linked
+
+        return self._view(self._start(door, body, contacts, place=d["name"], lang=d["lang"],
+                                      bather=text_field(body, "bather"), check_after=seconds * 1000), None)
+
+    def demo(self, body):
+        """A real timer with pretend people. The visitor is given both sides of it."""
+        lang = body.get("lang")
+        if lang not in DEMO_NAMES:
+            raise Refused("bad_request", "lang must be hi or en.", 400)
+        place, bather, contact = DEMO_NAMES[lang]
+        s = self._start("demo", body, lambda: [{"id": "demo", "name": contact, "chatId": None}],
+                        place=place, lang=lang, bather=bather, check_after=DEMO_CHECK)
+        return {"session": self._view(s, None), "familyToken": self.family_token(s["id"], "demo")}
+
+    def _start(self, door, body, contacts, **details):
+        request_id, key = text_field(body, "requestId", 100), text_field(body, "batherKey", 200)
+        if len(key) < 32:
+            raise Refused("bad_request", "batherKey is too short.", 400)
         # The id comes from the request, so a retry finds the same session instead of
         # starting a second timer that nobody would be there to answer.
         sid = digest(f"{door}|{request_id}|{digest(key)}")[:32]
         s = self.store.get(f"S#{sid}")
         if s is None:
-            contacts = [c for c in self._contacts(door) if c["chatId"]]
-            if not contacts:
-                raise Refused("no_contacts", "Nobody is set up to receive alerts yet.")
-            s = core.new_session(id=sid, door=door, place=d["name"], lang=d["lang"], bather=bather,
-                                 key_hash=digest(key), check_after=seconds * 1000,
-                                 contacts=contacts, now=self.clock())
+            s = core.new_session(id=sid, door=door, key_hash=digest(key), contacts=contacts(),
+                                 now=self.clock(), **details)
             try:
                 self.store.save_session(s, None)
             except Conflict:
@@ -143,7 +165,10 @@ class Service:
         except Exception as error:
             print(f"timer did not start: {error!r}")
             raise Refused("not_armed", "The timer could not start. You are not protected.", 503)
-        return self._view(s, None)
+        return s
+
+    def _timings(self, s):
+        return DEMO if s["door"] == "demo" else self.timings
 
     def family_token(self, sid, cid):
         return hmac.new(self.secret.encode(), f"{sid}|{cid}".encode(), hashlib.sha256).hexdigest()[:40]
@@ -166,7 +191,7 @@ class Service:
         _, contact = self._who(sid, key)
         now = self.clock()
         if contact:
-            allowed = {"claim": lambda s: core.claim(s, now, contact, self.timings),
+            allowed = {"claim": lambda s: core.claim(s, now, contact, self._timings(s)),
                        "release": lambda s: core.release(s, now, contact),
                        "safe": lambda s: core.safe(s, now, contact)}
         else:
@@ -180,18 +205,33 @@ class Service:
             # Due now, but the running timer sleeps until the old deadline. Act here, and
             # start a second timer for what follows. Extra timers do no harm.
             s, _ = self.run_timer(sid)
-            try:
-                self.start_timer(sid, first=False)
-            except Exception as error:
-                print(f"extra timer did not start: {error!r}")
+            self._extra_timer(sid)
         else:
             s = self.deliver(sid)
         return self._view(s, contact)
 
+    def _extra_timer(self, sid):
+        try:
+            self.start_timer(sid, first=False)
+        except Exception as error:
+            print(f"extra timer did not start: {error!r}")
+
+    def watchdog(self):
+        """Runs every minute. Does the job of any timer that should have acted and did not."""
+        late = self.store.overdue(self.clock() - GRACE_MS)
+        for sid in late:
+            print(f"watchdog stepped in for {sid}")
+            try:
+                self.run_timer(sid)
+            except Exception as error:  # the others still need help
+                print(f"watchdog failed for {sid}: {error!r}")
+            self._extra_timer(sid)
+        return len(late)
+
     def run_timer(self, sid):
         """One step of the timer. Returns (session, when to wake next or None when finished)."""
         now = self.clock()
-        if update_session(self.store, sid, lambda s: core.tick(s, now, self.timings)) is None:
+        if update_session(self.store, sid, lambda s: core.tick(s, now, self._timings(s))) is None:
             return None, None
         s = self.deliver(sid)
         over = s["state"] in core.TERMINAL
@@ -208,6 +248,8 @@ class Service:
         chats = {c["id"]: c["chatId"] for c in s["contacts"]}
 
         def send(m):
+            if s["door"] == "demo":
+                return True
             text = render(m["kind"], s["lang"], bather=s["bather"], place=s["place"], by=m["by"])
             url = f"{self.web_url}/f/{sid}#{self.family_token(sid, m['to'])}"
             return self._try_send(chats[m["to"]], text, url, render("button", s["lang"]))
@@ -276,6 +318,8 @@ class Service:
                     return 200, self.test_alert(door, key)
                 case ["POST", "doors", door, "sessions"]:
                     return 201, self.arm(door, body)
+                case ["POST", "demo"]:
+                    return 201, self.demo(body)
                 case ["GET", "sessions", sid]:
                     return 200, self.get_session(sid, key)
                 case ["POST", "sessions", sid, action]:

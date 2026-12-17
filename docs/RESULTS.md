@@ -37,6 +37,19 @@ After the fix:
 - Nobody who answered in time had their family alerted.
 - All 20 last-moment answers were accepted. For 13 of them no alert went out. For the other 7 the alert was triggered first, then called off.
 
+## What if the timer itself breaks?
+
+We started 10 timers of 60 seconds, then stopped all 10 in Step Functions. Nothing was left to wake them.
+
+| | Result |
+|---|---|
+| Knocked anyway | 10 of 10, 35 to 44 s late |
+| Family alert triggered | 10 of 10, at most 1.8 s late |
+
+A watchdog runs every minute and looks for baths whose deadline passed more than 20 seconds ago. It does what the timer should have done, then starts a new timer. So the first step can be over a minute late, and the steps after it are on time again.
+
+On our first try it rescued nobody. DynamoDB was still building the index it reads, and the deployment had already said "Ready". Now the deployment waits until the watchdog works.
+
 ## What this does not show
 
 - "Late" is measured up to the moment the server triggers the alert. It does not include the time Telegram takes to reach a phone.

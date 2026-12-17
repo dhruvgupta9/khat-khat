@@ -3,6 +3,7 @@ import { BrowserRouter, Route, Routes, useLocation, useParams } from 'react-rout
 import { Languages, Waiting } from './ui'
 import { OwnerScreen } from './Owner'
 import { Bather, Family } from './Screens'
+import { Demo } from './Demo'
 import './style.css'
 
 function App() {
@@ -10,6 +11,7 @@ function App() {
   return <Languages key={pathname + hash}>
     <Routes>
       <Route path="/" element={<OwnerScreen />} />
+      <Route path="/demo" element={<Demo />} />
       <Route path="/d/:door" element={<DoorRoute />} />
       <Route path="/f/:sessionId" element={<FamilyRoute />} />
       <Route path="*" element={<Waiting error="invalid" />} />

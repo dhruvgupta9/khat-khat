@@ -3,6 +3,8 @@ import copy
 import json
 import threading
 
+from .core import TERMINAL
+
 DAY = 86_400
 SESSION_DAYS = 7  # bathing times are private: sessions delete themselves
 
@@ -43,7 +45,13 @@ class MemoryStore:
     def open_sessions(self):
         with self.lock:
             return [v["id"] for (p, _), v in self.items.items()
-                    if p.startswith("S#") and (v["state"] not in ("SAFE", "UNRESOLVED") or v["outbox"])]
+                    if p.startswith("S#") and (v["state"] not in TERMINAL or v["outbox"])]
+
+
+    def overdue(self, before):
+        with self.lock:
+            return [v["id"] for (p, _), v in self.items.items()
+                    if p.startswith("S#") and v["state"] not in TERMINAL and v["deadline"] < before]
 
 
 class DynamoStore:
@@ -72,6 +80,8 @@ class DynamoStore:
     def save_session(self, s, expected):
         row = {"pk": f"S#{s['id']}", "sk": "META", "body": json.dumps(s), "version": s["version"],
                "state": s["state"], "ttl": s["createdAt"] // 1000 + SESSION_DAYS * DAY}
+        if s["state"] not in TERMINAL:
+            row |= {"open": "yes", "due": s["deadline"]}  # puts it in the index that overdue() reads
         if expected is None:
             condition = {"ConditionExpression": "attribute_not_exists(pk)"}
         else:
@@ -80,6 +90,12 @@ class DynamoStore:
             self.table.put_item(Item=row, **condition)
         except self.table.meta.client.exceptions.ConditionalCheckFailedException:
             raise Conflict
+
+    def overdue(self, before):
+        from boto3.dynamodb.conditions import Key
+        rows = self.table.query(IndexName="open", Limit=50,
+                                KeyConditionExpression=Key("open").eq("yes") & Key("due").lt(before))["Items"]
+        return [r["pk"].removeprefix("S#") for r in rows]
 
 
 def update_session(store, session_id, change):

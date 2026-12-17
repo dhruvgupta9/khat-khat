@@ -23,6 +23,7 @@ export function OwnerScreen() {
     {owners.filter(o => o !== current).map(o =>
       <button className="text" key={o.door} onClick={() => setCurrent(o)}>{o.name}</button>)}
     {current && <button className="text" onClick={() => setCurrent(undefined)}>{t.newDoor}</button>}
+    {current && <Link className="see" to="/demo">{t.demoTitle}</Link>}
   </nav>
   return current
     ? <Page layout="manage"><Manage key={current.door} owner={current} store={store} />{chooser}</Page>
@@ -52,7 +53,8 @@ function Create({ store }: { store: (owner: Owner) => void }) {
     finally { setBusy(false) }
   }
   return <form className="stack" onSubmit={create}>
-    <div><h1>{t.setup}</h1><p className="intro">{t.intro}</p></div>
+    <div><h1>{t.setup}</h1><p className="intro">{t.intro}</p>
+      <Link className="see" to="/demo">{t.demoTitle}<Icon name="arrow" /></Link></div>
     <label>{t.doorName}
       <span className="field"><Icon name="door" />
         <input required maxLength={60} placeholder={t.example} value={name} onChange={e => setName(e.target.value)} />

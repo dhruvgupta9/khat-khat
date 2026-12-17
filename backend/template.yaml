@@ -33,6 +33,14 @@ Resources:
       AttributeDefinitions:
         - {AttributeName: pk, AttributeType: S}
         - {AttributeName: sk, AttributeType: S}
+        - {AttributeName: open, AttributeType: S}
+        - {AttributeName: due, AttributeType: N}
+      GlobalSecondaryIndexes:
+        - IndexName: open  # only baths still going on, soonest deadline first
+          KeySchema:
+            - {AttributeName: open, KeyType: HASH}
+            - {AttributeName: due, KeyType: RANGE}
+          Projection: {ProjectionType: KEYS_ONLY}
       KeySchema:
         - {AttributeName: pk, KeyType: HASH}
         - {AttributeName: sk, KeyType: RANGE}
@@ -69,6 +77,21 @@ Resources:
       Handler: khatkhat.aws.timer
       Policies:
         - DynamoDBCrudPolicy: {TableName: !Ref Table}
+
+  # Who watches the timers? Once a minute this looks for baths whose deadline has passed
+  # with nothing done about it, acts on them, and gives each a new timer.
+  WatchdogFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: khatkhat.aws.watchdog
+      Timeout: 55
+      Environment:
+        Variables: {STATE_MACHINE_ARN: !Ref Timer}
+      Policies:
+        - DynamoDBCrudPolicy: {TableName: !Ref Table}
+        - StepFunctionsExecutionPolicy: {StateMachineName: !GetAtt Timer.Name}
+      Events:
+        EveryMinute: {Type: Schedule, Properties: {Schedule: rate(1 minute)}}
 
   # One execution per bath. It sleeps until the next deadline, then asks the
   # Lambda what to do. It must never give up while someone may be in trouble.

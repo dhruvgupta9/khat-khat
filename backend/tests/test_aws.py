@@ -24,8 +24,11 @@ def aws(monkeypatch):
     with mock_aws():
         boto3.client("dynamodb").create_table(
             TableName="t", BillingMode="PAY_PER_REQUEST",
-            AttributeDefinitions=[{"AttributeName": k, "AttributeType": "S"} for k in ("pk", "sk")],
-            KeySchema=[{"AttributeName": "pk", "KeyType": "HASH"}, {"AttributeName": "sk", "KeyType": "RANGE"}])
+            AttributeDefinitions=[{"AttributeName": k, "AttributeType": t}
+                                  for k, t in (("pk", "S"), ("sk", "S"), ("open", "S"), ("due", "N"))],
+            KeySchema=[{"AttributeName": "pk", "KeyType": "HASH"}, {"AttributeName": "sk", "KeyType": "RANGE"}],
+            GlobalSecondaryIndexes=[{"IndexName": "open", "Projection": {"ProjectionType": "KEYS_ONLY"}, "KeySchema": [
+                {"AttributeName": "open", "KeyType": "HASH"}, {"AttributeName": "due", "KeyType": "RANGE"}]}])
         machine = boto3.client("stepfunctions").create_state_machine(
             name="timer", roleArn="arn:aws:iam::123456789012:role/r",
             definition=json.dumps({"StartAt": "A", "States": {"A": {"Type": "Succeed"}}}))
@@ -82,9 +85,28 @@ def test_whole_story_on_aws(aws):
     assert aws.timer({"sessionId": sid}, None) == {"done": True}
 
 
+def test_watchdog_finds_overdue_baths_until_they_end(aws):
+    store = aws.service().store
+    s = {"id": "a", "version": 0, "state": "ARMED", "createdAt": 0, "deadline": 5}
+    store.save_session(s, None)
+    assert store.overdue(5) == [] and store.overdue(6) == ["a"]
+    store.save_session({**s, "version": 1, "state": "SAFE"}, 0)
+    assert store.overdue(6) == []
+
+    body = {"requestId": "r", "batherKey": KEY, "lang": "en"}
+    sid = call(aws, "POST", "/demo", body=body, expect=201)["session"]["id"]
+    assert aws.watchdog({}, None) == {"steppedIn": 0}
+    aws.service().clock = lambda: call_time
+    call_time = store.get(f"S#{sid}")["deadline"] + 30_000
+    assert aws.watchdog({}, None) == {"steppedIn": 1}
+    assert store.get(f"S#{sid}")["state"] == "KNOCKING"
+    runs = boto3.client("stepfunctions").list_executions(stateMachineArn=__import__("os").environ["STATE_MACHINE_ARN"])
+    assert len(runs["executions"]) == 2  # the first timer, and the replacement
+
+
 def test_old_version_cannot_overwrite_a_newer_one(aws):
     store = aws.service().store
-    s = {"id": "a", "version": 0, "state": "ARMED", "createdAt": 0}
+    s = {"id": "a", "version": 0, "state": "ARMED", "createdAt": 0, "deadline": 5}
     store.save_session(s, None)
     with pytest.raises(Conflict):
         store.save_session(s, None)

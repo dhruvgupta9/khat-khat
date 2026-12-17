@@ -14,6 +14,15 @@ const nameKey = 'kk:name'
 // The server certainly did not start a timer, so it is safe to discard the request.
 const refused: Failure[] = ['no_contacts', 'bad_request', 'not_found', 'secure']
 
+// The pretend phones on the demo page: nothing in them may call anyone.
+const pretend = () => new URLSearchParams(location.search).has('try')
+
+function Call({ className }: { className?: string }) {
+  const { t } = useWords()
+  return pretend() ? <span className={className}>{t.call} ({t.demoOff})</span>
+    : <a className={className} href="tel:112">{t.call}</a>
+}
+
 export function Bather({ door }: { door: string }) {
   const storageKey = 'kk:timer:' + door
   const [saved, setSaved] = useState(() => read<RecordOfStart | null>(storageKey, null))
@@ -239,10 +248,10 @@ function LiveBather({ initial, token, remember, again, sound }: {
     {(knocking || alarm) && <button className={'primary ' + (knocking ? 'giant' : 'large')}
       disabled={busy} onClick={() => act('ok')}>{t.fine}</button>}
     {alarm && <button className="primary" disabled={busy} onClick={() => act('out')}>{t.out}</button>}
-    {done && <button className="primary" onClick={again}>{t.again}</button>}
+    {done && !pretend() && <button className="primary" onClick={again}>{t.again}</button>}
     {s.state === 'UNRESOLVED' && <>
-      <a className="primary" href="tel:112">{t.call}</a>
-      <button onClick={again}>{t.again}</button>
+      <Call className="primary" />
+      {!pretend() && <button onClick={again}>{t.again}</button>}
     </>}
   </Page>
 }
@@ -252,7 +261,7 @@ function Rescue() {
   return <section className="rescue">
     <h2>{t.rescue}</h2>
     <ol>{t.steps.map(step => <li key={step}>{step}</li>)}
-      <li><a className="call" href="tel:112">{t.call}</a></li>
+      <li><Call className="call" /></li>
     </ol>
     <p><Icon name="alert" />{t.warning}</p>
   </section>
@@ -286,7 +295,7 @@ export function Family({ id, token }: { id: string; token: string }) {
     {alerting && <>
       {last?.type === 'KNOCK' && <p role="timer">{t.ago(ago)}</p>}
       <button className="primary large" disabled={busy} onClick={() => act('claim')}>{t.going}</button>
-      <a href="tel:112">{t.call}</a>
+      <Call />
     </>}
     {mine && <p>{t.expires} <strong role="timer">{clock(s.deadline - now)}</strong></p>}
     {(claimed || unresolved) && <>

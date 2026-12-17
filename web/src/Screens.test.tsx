@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router'
 import { beforeEach, afterEach, it, expect, vi } from 'vitest'
 import { Bather, Family } from './Screens'
 import { OwnerScreen } from './Owner'
+import { Demo } from './Demo'
 import { Languages } from './ui'
 import type { Session } from './api'
 
@@ -313,6 +314,36 @@ it('keeps the rescue instructions and safe action when another contact claims', 
   expect(node.querySelector('a')?.href).toBe('tel:112')
   expect(button('They are safe').disabled).toBe(false)
   expect(node.textContent).not.toContain("I can't go")
+})
+
+it('tells the demo story with two phones, and keeps going when one is switched off', async () => {
+  const event = (type: string, at: number) => ({ type, at: time + at })
+  const run = { ...session, id: 'd1', events: [event('ARMED', 0)] }
+  fetchMock.mockResolvedValueOnce(json({ session: run, familyToken: 'token' }, 201))
+    .mockImplementation(async () => json({ ...run, role: 'family', me: person }))
+  await show(<MemoryRouter><Demo /></MemoryRouter>)
+  await click('Start Asha’s timer')
+  const pages = () => [...node.querySelectorAll('iframe')].map(f => f.getAttribute('src'))
+  expect(pages()).toEqual(['/d/demo?try=d1', '/f/d1?try=1#token'])
+  expect(JSON.parse(localStorage.getItem('kk:timer:demo')!).confirmed.session.id).toBe('d1')
+
+  await click('Switch this phone off')
+  expect(pages()).toEqual(['/f/d1?try=1#token'])
+  expect(node.textContent).toContain('This phone is off')
+  fetchMock.mockImplementation(async () => json({ ...run, role: 'family', me: person, state: 'ALERTING',
+    events: [event('ARMED', 0), event('KNOCK', 10_200), event('ALERT', 25_300)] }))
+  await act(async () => { await vi.advanceTimersByTimeAsync(2000) })
+  expect(node.querySelector('h1')!.textContent).toContain('No answer, so Ravi is alerted')
+  expect(node.querySelector('.log')!.textContent).toBe('00:00Timer started00:10Time’s up00:25Ravi alerted')
+  expect(node.querySelector('.phones')!.getAttribute('data-show')).toBe('family')
+})
+
+it('can never call 112 from a pretend phone', async () => {
+  vi.stubGlobal('location', { ...location, search: '?try=1' })
+  fetchMock.mockImplementation(async () => json({ ...session, role: 'family', me: person, state: 'CLAIMED', claimedBy: person }))
+  await show(<Family id="s1" token="t" />)
+  expect(node.textContent).toContain('Call 112 (off in this demo)')
+  expect(node.querySelector('[href^="tel:"]')).toBeNull()
 })
 
 // Last, because a loaded recording is kept for the whole page.

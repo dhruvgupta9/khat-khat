@@ -216,13 +216,42 @@ nav { display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; grid-c
 .rescue p { display: flex; gap: 8px; color: var(--red); font-weight: 700 }
 .danger .call:focus-visible { outline-color: var(--ink) }
 
+/* Demo: two phones, each showing the real page at a smaller size */
+.see { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 8px }
+.demo { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: clamp(24px, 4vw, 64px); max-width: 1150px; padding-block: 26px }
+.demo h1 { font-size: 2rem }
+.demo h2 { font-size: 1.1rem }
+.log { list-style: none; padding: 0; margin-top: 6px }
+.log li { display: flex; gap: 14px; padding: 5px 0; border-top: 1px solid var(--edge) }
+.log span { font-variant-numeric: tabular-nums; font-weight: 700 }
+.phones { --size: .76; display: flex; gap: 24px; align-items: flex-start }
+.phones figure { margin: 0; width: calc(360px * var(--size) + 16px); display: flex; flex-direction: column; gap: 8px }
+.phones figcaption { font-weight: 700; text-align: center }
+.screen { border: 8px solid var(--ink); border-radius: 26px; overflow: hidden; background: #0b1420; color: #aab4c0; height: calc(660px * var(--size) + 16px); display: grid; place-items: center }
+.screen iframe { border: 0; width: 360px; height: 660px; transform: scale(var(--size)); transform-origin: 0 0; place-self: start; background: var(--paper) }
+.tabs { display: none }
+@media (max-height: 760px) { .phones { --size: .66 } }
+
+@media (max-width: 900px) {
+  .demo { display: flex; flex-direction: column; max-width: 420px; gap: 18px }
+  .demo h1 { font-size: 1.5rem }
+  .story { display: contents }
+  .story > :last-child { order: 1 }
+  .phones { --size: .8; flex-direction: column; align-items: center; gap: 12px }
+  .phones figcaption { display: none }
+  .phones figure button { order: -1; min-height: 46px }
+  .tabs { display: flex; gap: 8px; width: 100% }
+  .tabs button { flex: 1; min-height: 46px; padding: 6px }
+  [data-show="bather"] .family-phone, [data-show="family"] .bather { display: none }
+}
 @media (max-width: 820px) {
   .setup, .manage { display: flex; flex-direction: column; max-width: 510px; gap: 32px }
   .setup > div, .manage > * { width: 100% }
   .scene { width: auto; height: clamp(130px, 23vh, 230px) }
   .setup { gap: 14px; padding-top: 20px }
   .manage aside { align-self: center }
-  .setup h1, .intro { text-align: center }
+  .setup h1, .setup .intro { text-align: center }
+  .setup .see { display: flex; justify-content: center; margin-top: 4px }
 }
 @media (max-width: 540px) {
   header { padding-block: 14px }

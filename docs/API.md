@@ -6,12 +6,15 @@ Base URL: `VITE_API_URL` (local: `http://localhost:8787`). JSON in and out. All 
 
 Auth: `Authorization: Bearer <key>`. Errors: `{"error": "<code>", "message": "<plain text>"}`.
 
+A watchdog runs every minute. It acts on any session whose deadline passed more than 20 seconds ago, and gives it a new timer.
+
 ## Web routes
 
 | Route | Who | Key comes from |
 |---|---|---|
 | `/` | Household owner: create a door, add family | `adminKey`, saved in localStorage |
 | `/d/:door` | Bather, from the QR sticker | none needed to arm |
+| `/demo` | Anyone who wants to see it work | none |
 | `/f/:sessionId#<token>` | Family, from the Telegram message | URL fragment |
 
 ## Doors
@@ -41,6 +44,11 @@ The **browser** makes both random values with `crypto.randomUUID()` (join two fo
 
 → `201 Session`. Only this reply means the timer is running. Anything else means **NOT PROTECTED**.
 Errors: `409 no_contacts` (nobody linked), `400 bad_request` (`checkAfterSeconds` must be 20 to 1800), `503 not_armed` (retry with the same body).
+
+### `POST /demo` `{requestId, batherKey, lang}`
+→ `201 {session, familyToken}`. A real timer with pretend people, so one visitor can hold both phones at `/demo`. It knocks after 15 seconds, alerts 15 seconds later, messages nobody, and stops by itself after about two minutes.
+
+The demo page opens the bather and family pages with `?try=…`. In those, nothing can call 112.
 
 ### `GET /sessions/:id`
 Bather key or family token. → `Session`. Poll every 2 seconds.

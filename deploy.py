@@ -138,6 +138,17 @@ def check_browser_access(web_url, api_url):
         sys.exit(f"Browsers cannot use the API: {error}")
 
 
+def check_watchdog(folder):
+    """It reads an index that DynamoDB builds in the background, which takes minutes the first time."""
+    name = aws("cloudformation", "describe-stack-resource", "--stack-name", STACK, "--logical-resource-id",
+               "WatchdogFunction")["StackResourceDetail"]["PhysicalResourceId"]
+    for _ in range(60):
+        if "FunctionError" not in aws("lambda", "invoke", "--function-name", name, str(folder / "reply.json")):
+            return
+        time.sleep(10)
+    sys.exit("The watchdog is failing, so a broken timer would go unnoticed. See its log in CloudWatch.")
+
+
 def main():
     values = settings()
     bot = telegram(values["TELEGRAM_TOKEN"], "getMe")["username"]
@@ -151,10 +162,11 @@ def main():
         api_url = backend(values, web_url, folder)
         print("3/4 Web app...", flush=True)
         website(app_id, api_url, folder)
-        print("4/4 Telegram...", flush=True)
+        print("4/4 Telegram and last checks...", flush=True)
         telegram(values["TELEGRAM_TOKEN"], "setWebhook", url=f"{api_url}/telegram",
                  secret_token=values["WEBHOOK_SECRET"], allowed_updates=["message"])
-    check_browser_access(web_url, api_url)
+        check_browser_access(web_url, api_url)
+        check_watchdog(folder)
     print(f"\nReady.\n  App: {web_url}\n  API: {api_url}")
 
 

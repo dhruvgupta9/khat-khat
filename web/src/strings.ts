@@ -47,6 +47,26 @@ const en = {
   secure: 'Open this page over HTTPS to start a timer.', interrupted: 'Start wasn’t confirmed. Retry to check.',
   gone: 'This timer is no longer on our server. Start a new one.',
   failedAction: 'Couldn’t send your response. Try again.', delivery: 'An alert could not be delivered.',
+  demoTitle: 'See how it works',
+  demoIntro: 'Asha is about to bathe, and Ravi is her family. You hold both phones. The people are pretend, but the timer is real and runs on our server.',
+  demoNote: 'It takes about a minute. Nobody is messaged or called.',
+  demoStart: 'Start Asha’s timer', demoAgain: 'Run it again', demoOwn: 'Set up your own door',
+  demoArmed: 'Asha’s timer is running. Now switch her phone off.',
+  demoKnock: 'Time’s up, so her phone knocks. Don’t answer.',
+  demoKnockOff: 'Time’s up. Her phone is off, so she can’t answer.',
+  demoAnswered: 'Asha answered, so her timer started again.',
+  demoAlert: 'No answer, so Ravi is alerted. Tap “I’m going” on Ravi’s phone.',
+  demoClaimed: 'Ravi sees what to do. Tap “They are safe” to finish.',
+  demoSafe: 'Asha is safe. In real use, the alert arrives on Telegram.',
+  demoUnresolved: 'Nobody answered, so this demo has stopped.',
+  demoOff: 'off in this demo', demoLog: 'What the server did',
+  demoEvents: {
+    ARMED: 'Timer started', KNOCK: 'Time’s up', OK: 'Asha answered', HELP: 'Asha asked for help', ALERT: 'Ravi alerted',
+    CLAIM: 'Ravi is going', RELEASE: 'Ravi can’t go', CLAIM_EXPIRED: 'Ravi didn’t confirm', SAFE: 'Ravi confirmed she is safe',
+    OUT: 'Asha is out', UNRESOLVED: 'Stopped',
+  } as Record<string, string>,
+  phoneOf: (name: string) => `${name}’s phone`,
+  phoneOff: 'This phone is off', turnOff: 'Switch this phone off', turnOn: 'Switch it back on',
 } 
 
 export type Words = typeof en
@@ -96,6 +116,26 @@ const hi: Words = {
   secure: 'टाइमर के लिए पेज HTTPS पर खोलें।', interrupted: 'शुरू होने की पुष्टि नहीं मिली। फिर कोशिश करें।',
   gone: 'यह टाइमर अब हमारे सर्वर पर नहीं है। नया टाइमर शुरू करें।',
   failedAction: 'जवाब नहीं भेज पाए। फिर कोशिश करें।', delivery: 'एक संदेश नहीं पहुँच पाया।',
+  demoTitle: 'देखें यह कैसे काम करता है',
+  demoIntro: 'आशा नहाने जा रही हैं और रवि उनके घरवाले हैं। दोनों फ़ोन आपके पास हैं। लोग काल्पनिक हैं, पर टाइमर असली है और हमारे सर्वर पर चलता है।',
+  demoNote: 'इसमें करीब एक मिनट लगता है। किसी को संदेश या कॉल नहीं जाता।',
+  demoStart: 'आशा का टाइमर शुरू करें', demoAgain: 'फिर से चलाएँ', demoOwn: 'अपना दरवाज़ा जोड़ें',
+  demoArmed: 'आशा का टाइमर चल रहा है। अब उनका फ़ोन बंद कर दें।',
+  demoKnock: 'समय पूरा हुआ और फ़ोन ने दस्तक दी। जवाब न दें।',
+  demoKnockOff: 'समय पूरा हुआ। फ़ोन बंद है, इसलिए आशा जवाब नहीं दे सकतीं।',
+  demoAnswered: 'आशा ने जवाब दिया, इसलिए टाइमर फिर शुरू हुआ।',
+  demoAlert: 'जवाब नहीं आया, इसलिए रवि को खबर दी। रवि के फ़ोन पर “मैं रास्ते में हूँ” दबाएँ।',
+  demoClaimed: 'रवि को दिख रहा है कि क्या करना है। अब “वे ठीक हैं” दबाएँ।',
+  demoSafe: 'आशा ठीक हैं। असल में यह खबर टेलीग्राम पर आती है।',
+  demoUnresolved: 'किसी ने जवाब नहीं दिया, इसलिए यह डेमो रुक गया।',
+  demoOff: 'डेमो में बंद', demoLog: 'सर्वर ने क्या किया',
+  demoEvents: {
+    ARMED: 'टाइमर शुरू हुआ', KNOCK: 'समय पूरा हुआ', OK: 'आशा ने जवाब दिया', HELP: 'आशा ने मदद माँगी', ALERT: 'रवि को खबर दी',
+    CLAIM: 'रवि रास्ते में हैं', RELEASE: 'रवि नहीं जा सकते', CLAIM_EXPIRED: 'रवि ने पुष्टि नहीं की', SAFE: 'रवि ने बताया, आशा ठीक हैं',
+    OUT: 'आशा बाहर हैं', UNRESOLVED: 'रुक गया',
+  },
+  phoneOf: name => `${name} का फ़ोन`,
+  phoneOff: 'यह फ़ोन बंद है', turnOff: 'यह फ़ोन बंद करें', turnOn: 'फिर चालू करें',
 }
 
 export const words = { en, hi }

@@ -187,6 +187,63 @@ def test_someone_who_blocked_the_bot_is_skipped_at_once():
     assert [e["type"] for e in w.get()["events"]].count("DELIVERY_FAILED") == 1
 
 
+def test_watchdog_raises_the_alarm_when_every_timer_is_dead():
+    w = World()
+    w.arm()
+    w.started.clear()
+    assert w.service.watchdog() == 0
+    for state in ("KNOCKING", "ALERTING"):  # nothing calls run_timer here: the timer is gone
+        w.now = w.get()["deadline"] + 19_000
+        assert w.service.watchdog() == 0  # it may only be a little late
+        w.now += 2_000
+        assert w.service.watchdog() == 1
+        assert w.get()["state"] == state
+    assert w.alerted() == [0]
+    assert w.started == [(w.sid, False)] * 2
+    w.bather("out")
+    w.now += 10**9
+    assert w.service.watchdog() == 0
+
+
+def test_watchdog_helps_the_others_when_one_bath_fails():
+    w = World()
+    w.arm()
+    w.arm(requestId="r2")
+    run, w.now = w.service.run_timer, w.now + 10**6
+
+    def fails_for_this_one(sid):
+        if sid == w.sid:
+            raise OSError("broken")
+        return run(sid)
+    w.service.run_timer = fails_for_this_one
+    assert w.service.watchdog() == 2
+    assert len(w.service.store.overdue(w.now)) == 1
+
+
+def test_demo_tells_the_whole_story_without_messaging_anyone():
+    w = World()
+    body = {"requestId": "r1", "batherKey": KEY, "lang": "hi"}
+    demo = w.call("POST", "/demo", None, body, 201)
+    assert w.call("POST", "/demo", None, body, 201) == demo
+    w.sid = demo["session"]["id"]
+    assert demo["session"]["bather"] == "आशा"
+    assert (w.wake(), w.now - 1_000_000_000) == ("KNOCKING", 15_000)
+    assert (w.wake(), w.now - 1_000_000_000) == ("ALERTING", 30_000)
+    path = f"/sessions/{w.sid}/"
+    assert w.call("POST", path + "claim", demo["familyToken"])["claimedBy"]["name"] == "रवि"
+    assert w.call("POST", path + "safe", demo["familyToken"])["state"] == "SAFE"
+    assert w.notifier.sent == []
+    w.call("POST", "/demo", None, {**body, "lang": "fr"}, 400)
+
+
+def test_a_forgotten_demo_stops_by_itself():
+    w = World()
+    w.sid = w.call("POST", "/demo", None, {"requestId": "r1", "batherKey": KEY, "lang": "en"}, 201)["session"]["id"]
+    for _ in range(10):
+        state = w.wake()
+    assert state == "UNRESOLVED" and w.now - 1_000_000_000 < 180_000
+
+
 def test_no_late_alert_after_the_all_clear():
     w = World()
     w.arm()

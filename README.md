@@ -4,7 +4,7 @@
 
 Scan the sticker on the door before you bathe. If you stop answering, your family is told to open the door, even if your phone is dead.
 
-**Try it:** https://main.d3gfsuuvlgqspq.amplifyapp.com
+**See it work in a minute:** https://main.d3gfsuuvlgqspq.amplifyapp.com/demo. You hold both phones, and can switch one off. No sign-up, no Telegram.
 
 | Start a timer | It knocks, in Hindi or English | No answer: family is alerted | What to do |
 |---|---|---|---|
@@ -44,13 +44,16 @@ flowchart LR
     L1 -- starts one per bath --> SF[Timer<br/>Step Functions]
     SF -- wakes at each deadline --> L2[Alarm<br/>Lambda]
     L2 <--> DB
+    EB[Every minute<br/>EventBridge] --> W[Watchdog<br/>Lambda] -- finds missed alarms --> DB
+    W -- starts a new timer --> SF
     L2 --> TG[Telegram] --> Family
 ```
 
 | Service | What it does here |
 |---|---|
 | **Step Functions** | One timer per bath. It sleeps until the next deadline, then wakes the alarm. |
-| **Lambda** | The API, and the alarm rules. |
+| **Lambda** | The API, the alarm rules, and the watchdog. |
+| **EventBridge** | Wakes the watchdog every minute. |
 | **DynamoDB** | Doors, contacts and the state of each bath. Finished baths are deleted after a week. |
 | **API Gateway** | Connects the web app and Telegram to Lambda. |
 | **Amplify Hosting** | Serves the web app. |
@@ -62,6 +65,7 @@ flowchart LR
 | Choice | Why |
 |---|---|
 | Timers on the server | They keep running when the phone dies. |
+| A watchdog for the timers | If a timer itself breaks, the watchdog raises the alarm and starts a new one. |
 | Conditional writes | "I'm fine" and the alarm can arrive at the same moment. Only one can win. |
 | Alerts saved together with the state change | A crash can repeat a message but can't lose one. |
 | Starting twice gives one timer | A phone on a bad connection can safely try again. |
@@ -81,6 +85,8 @@ We ran 100 timers on live AWS, including 60 phones that vanished and 20 people w
 
 The first run hit our account's limit of 10 Lambdas at once. [What went wrong, what we changed, and what this test does not prove](docs/RESULTS.md).
 
+Then we broke it on purpose. We killed 10 timers inside AWS, and the watchdog raised the alarm for all 10.
+
 ## What it does not do
 
 - **It does not detect gas.** It only checks that you answer. It does not replace a carbon monoxide alarm, an open window, or moving the geyser outside.
@@ -88,7 +94,9 @@ The first run hit our account's limit of 10 Lambdas at once. [What went wrong, w
 - The phone has to be online to start a timer. If the server doesn't confirm, the screen says **NOT PROTECTED**.
 - Alerts need Telegram and an internet connection on the family's side. Phone calls would be the next step.
 
-## Try it in two minutes
+## Try it with your own phone
+
+The [demo](https://main.d3gfsuuvlgqspq.amplifyapp.com/demo) needs nothing. To get a real alert on Telegram:
 
 1. Open the [app](https://main.d3gfsuuvlgqspq.amplifyapp.com) and create a door.
 2. Add yourself as a contact, open the invite link in Telegram and tap **Start**.

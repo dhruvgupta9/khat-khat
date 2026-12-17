@@ -61,6 +61,11 @@ def api(event, context):
     return reply(*service().handle(event["requestContext"]["http"]["method"], path, key, body))
 
 
+def watchdog(event, context):
+    """The backup: runs every minute, in case a state machine stopped or never ran."""
+    return {"steppedIn": service().watchdog()}
+
+
 def timer(event, context):
     """One step of the state machine: act if something is due, then say when to wake next."""
     session, wake = service().run_timer(event["sessionId"])
