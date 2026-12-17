@@ -46,6 +46,7 @@ Resources:
         AllowOrigins: ["*"]
         AllowHeaders: [authorization, content-type]
         AllowMethods: [GET, POST, DELETE]
+        MaxAge: 600
 
   ApiFunction:
     Type: AWS::Serverless::Function
@@ -57,9 +58,10 @@ Resources:
         - DynamoDBCrudPolicy: {TableName: !Ref Table}
         - StepFunctionsExecutionPolicy: {StateMachineName: !GetAtt Timer.Name}
       Events:
-        Any:
-          Type: HttpApi
-          Properties: {ApiId: !Ref Http, Path: "/{proxy+}", Method: ANY}
+        # Not ANY: that would also catch the browser's OPTIONS check, which API Gateway must answer.
+        Get: {Type: HttpApi, Properties: {ApiId: !Ref Http, Path: "/{proxy+}", Method: GET}}
+        Post: {Type: HttpApi, Properties: {ApiId: !Ref Http, Path: "/{proxy+}", Method: POST}}
+        Delete: {Type: HttpApi, Properties: {ApiId: !Ref Http, Path: "/{proxy+}", Method: DELETE}}
 
   TimerFunction:
     Type: AWS::Serverless::Function

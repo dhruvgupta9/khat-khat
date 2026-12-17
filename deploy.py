@@ -127,6 +127,17 @@ def website(app_id, api_url, folder):
         sys.exit(f"The web app did not publish: {status}")
 
 
+def check_browser_access(web_url, api_url):
+    """Browsers ask permission with OPTIONS first. Scripts do not, so only this would notice it failing."""
+    request = urllib.request.Request(f"{api_url}/doors", method="OPTIONS", headers={
+        "Origin": web_url, "Access-Control-Request-Method": "POST",
+        "Access-Control-Request-Headers": "authorization,content-type"})
+    try:
+        urllib.request.urlopen(request, timeout=15).close()
+    except OSError as error:
+        sys.exit(f"Browsers cannot use the API: {error}")
+
+
 def main():
     values = settings()
     bot = telegram(values["TELEGRAM_TOKEN"], "getMe")["username"]
@@ -143,6 +154,7 @@ def main():
         print("4/4 Telegram...", flush=True)
         telegram(values["TELEGRAM_TOKEN"], "setWebhook", url=f"{api_url}/telegram",
                  secret_token=values["WEBHOOK_SECRET"], allowed_updates=["message"])
+    check_browser_access(web_url, api_url)
     print(f"\nReady.\n  App: {web_url}\n  API: {api_url}")
 
 
