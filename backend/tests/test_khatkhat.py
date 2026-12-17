@@ -8,6 +8,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).parents[1]))
 from khatkhat.core import Timings
+from khatkhat.notify import Unreachable
 from khatkhat.service import Service
 from khatkhat.store import MemoryStore
 
@@ -19,11 +20,13 @@ class FakeNotifier:
     auto_link = True
 
     def __init__(self):
-        self.sent, self.broken = [], set()
+        self.sent, self.broken, self.blocked = [], set(), set()
 
     def send(self, chat, text, url=None, button=None):
         if chat in self.broken:
             raise OSError("down")
+        if chat in self.blocked:
+            raise Unreachable(403)
         self.sent.append((chat, text, url))
 
 
@@ -171,6 +174,17 @@ def test_failed_delivery_is_retried_and_does_not_block_the_next_contact():
             break
     assert 1 in w.alerted()
     assert any(e["type"] == "DELIVERY_FAILED" for e in w.get()["events"])
+
+
+def test_someone_who_blocked_the_bot_is_skipped_at_once():
+    w = World()
+    w.arm()
+    w.notifier.blocked.add(f"console:{w.people[0]}")
+    w.wake(), w.wake()
+    assert w.get()["deadline"] == w.now  # not 30 seconds from now
+    w.service.run_timer(w.sid)
+    assert w.alerted() == [1]
+    assert [e["type"] for e in w.get()["events"]].count("DELIVERY_FAILED") == 1
 
 
 def test_no_late_alert_after_the_all_clear():

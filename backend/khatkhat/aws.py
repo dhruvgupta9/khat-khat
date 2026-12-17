@@ -13,9 +13,14 @@ from .service import Service
 from .store import DynamoStore
 
 
+@cache
+def step_functions():
+    return boto3.client("stepfunctions")
+
+
 def start_timer(session_id, first):
     # The first timer is named after the session, so arming twice starts only one.
-    sfn = boto3.client("stepfunctions")
+    sfn = step_functions()
     name = {"name": session_id} if first else {}
     try:
         sfn.start_execution(stateMachineArn=os.environ["STATE_MACHINE_ARN"],

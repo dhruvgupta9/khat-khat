@@ -13,6 +13,16 @@ export function clock(ms: number) {
   return [Math.floor(seconds / 60), seconds % 60].map(n => String(n).padStart(2, '0')).join(':')
 }
 
+// A repeated action does no harm, so a busy server is asked again before bothering anyone.
+async function whileBusy<T>(send: () => Promise<T>, tries = 3): Promise<T> {
+  try { return await send() }
+  catch (e) {
+    if (tries <= 1 || !(e instanceof ApiError) || e.status < 429) throw e
+    await new Promise(resolve => setTimeout(resolve, 700))
+    return whileBusy(send, tries - 1)
+  }
+}
+
 export function useSession(id: string, key: string, initial?: Sample, remember?: (data: Sample) => void) {
   const [sample, setSample] = useState(initial)
   const [now, setNow] = useState(() => performance.now())
@@ -68,7 +78,7 @@ export function useSession(id: string, key: string, initial?: Sample, remember?:
     setBusy(true)
     setError(undefined)
     try {
-      const updated = await sessionApi(path + '/' + action, { key, method: 'POST' })
+      const updated = await whileBusy(() => sessionApi(path + '/' + action, { key, method: 'POST' }))
       // Discard reads started before the action was acknowledged.
       accept(updated, ++sequence.current)
     } catch (e) {

@@ -1,6 +1,10 @@
 """Message texts and how they are delivered."""
 import json
-import urllib.request
+import logging
+
+import urllib3
+
+logging.getLogger("urllib3").setLevel(logging.ERROR)  # its warnings print the address, which holds the bot token
 
 TEXT = {
     "en": {
@@ -32,6 +36,10 @@ def render(kind, lang, **values):
     return TEXT.get(lang, TEXT["en"])[kind].format(**values)
 
 
+class Unreachable(Exception):
+    """Trying again cannot help, for example because they blocked the bot."""
+
+
 class ConsoleNotifier:
     """Local runs: prints instead of sending. Contacts count as linked straight away."""
     auto_link = True
@@ -45,13 +53,18 @@ class TelegramNotifier:
 
     def __init__(self, token):
         self.token = token
+        # Connections stay open between alerts. Opening one takes about a second from Sydney.
+        self.http = urllib3.PoolManager(maxsize=5, timeout=urllib3.Timeout(connect=3, read=4),
+                                        retries=urllib3.Retry(1, allowed_methods=None,
+                                                              respect_retry_after_header=False))
 
     def send(self, chat_id, text, url=None, button=None):
         body = {"chat_id": chat_id, "text": text}
         if url:
             body["reply_markup"] = {"inline_keyboard": [[{"text": button, "url": url}]]}
-        request = urllib.request.Request(
-            f"https://api.telegram.org/bot{self.token}/sendMessage",
-            json.dumps(body).encode(), {"Content-Type": "application/json"})
-        with urllib.request.urlopen(request, timeout=4) as response:
-            response.read()
+        reply = self.http.request("POST", f"https://api.telegram.org/bot{self.token}/sendMessage",
+                                  body=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
+        if reply.status in (400, 403):
+            raise Unreachable(reply.status)
+        if reply.status != 200:
+            raise OSError(f"Telegram answered {reply.status}")

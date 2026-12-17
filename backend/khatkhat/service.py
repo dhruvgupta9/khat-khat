@@ -8,7 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from . import core
 from .core import Refused
-from .notify import render
+from .notify import Unreachable, render
 from .store import Conflict, update_session
 
 MAX_CONTACTS = 5
@@ -94,7 +94,7 @@ class Service:
     def test_alert(self, door, key):
         d = self._admin_door(door, key)
         text = render("test", d["lang"], place=d["name"])
-        return {"results": [{"id": c["id"], "name": c["name"], "delivered": self._try_send(c["chatId"], text)}
+        return {"results": [{"id": c["id"], "name": c["name"], "delivered": bool(self._try_send(c["chatId"], text))}
                             for c in self._contacts(door) if c["chatId"]]}
 
     def telegram_update(self, update):
@@ -223,7 +223,7 @@ class Service:
                     continue
                 if m["id"] in sent:
                     m["tries"] += 1
-                    if m["tries"] >= MAX_TRIES:
+                    if sent[m["id"]] is None or m["tries"] >= MAX_TRIES:
                         core.delivery_failed(fresh, now, m)
                         continue
                 keep.append(m)
@@ -232,12 +232,13 @@ class Service:
         return update_session(self.store, sid, settle)
 
     def _try_send(self, chat, text, url=None, button=None):
+        """True if sent, False if worth trying again, None if it can never arrive."""
         try:
             self.notifier.send(chat, text, url, button)
             return True
         except Exception as error:
             print(f"delivery failed: {type(error).__name__}")  # the full error could hold the bot token
-            return False
+            return None if isinstance(error, Unreachable) else False
 
     def _view(self, s, contact):
         names = {c["id"]: c["name"] for c in s["contacts"]}

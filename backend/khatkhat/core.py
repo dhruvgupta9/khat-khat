@@ -176,4 +176,6 @@ def _event(s, now, type, by=None, late=None):
 
 
 def delivery_failed(s, now, message):
+    if s["state"] == "ALERTING" and not all(c["alerted"] for c in s["contacts"]):
+        s["deadline"] = min(s["deadline"], now)  # don't wait for someone we could not reach
     _event(s, now, "DELIVERY_FAILED", _name(s, message["to"]))

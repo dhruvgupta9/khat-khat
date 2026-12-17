@@ -187,6 +187,17 @@ it('previews one pair of knocks and a voice without sending any request or start
   expect(button('Start').disabled).toBe(false)
 })
 
+it('asks again by itself when the server is busy', async () => {
+  await start()
+  fetchMock.mockReset().mockResolvedValueOnce(json({ message: 'Service Unavailable' }, 503))
+    .mockImplementation(async () => json({ ...session, state: 'SAFE' }))
+  await click("I'm out")
+  await act(async () => { await vi.advanceTimersByTimeAsync(1000) })
+  expect(fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/out'))).toHaveLength(2)
+  expect(node.textContent).toContain('Timer ended')
+  expect(node.textContent).not.toContain('busy')
+})
+
 it('refetches immediately on 409 wrong_state and renders the server decision', async () => {
   await start()
   fetchMock.mockReset().mockResolvedValueOnce(json({ error: 'wrong_state' }, 409))
