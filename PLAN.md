@@ -45,8 +45,8 @@ Door QR -> Web app (Amplify)
                       wait -> knock -> wait for answer -> alert -> wait for claim -> next contact
                           |
                     Lambda notifier -> Telegram bot (family)
-Polly: Hindi and English voice clips, generated once, stored in S3
-CloudWatch: alarm delay and failed deliveries
+Polly: Hindi and English voice clips, generated once, served with the web app
+CloudWatch: logs and Lambda limits
 ```
 
 | Choice | Why (interview answer) |
@@ -104,12 +104,12 @@ Run 100 simulated sessions with short timers, including phones that vanish and a
 | 0:20-0:50 | Scan, arm, knock, "I'm fine" |
 | 0:50-1:35 | Phone goes into airplane mode. Nobody answers. Family phone alerts, claim, rescue card |
 | 1:35-2:10 | The same session in the Step Functions console; architecture |
-| 2:10-2:30 | Test numbers |
+| 2:10-2:30 | 100 timers on AWS: latest alert 29 s late, then 1.09 s after the fix |
 | 2:30-2:40 | What it doesn't do, and the close |
 
 ## Submission checklist
 
-- [ ] Every member registered and student status verified
+- [ ] Every member registered, checked in, and student status verified
 - [ ] Graduation year correct on registration and Builder Center
 - [ ] Public repo with regular commits from 17-20 Dec
 - [ ] YouTube video under 3 minutes, public or unlisted, showing AWS

@@ -1,0 +1,142 @@
+# Khat-Khat
+
+**The knock on the bathroom door, for winter baths with a gas geyser.**
+
+Scan the sticker on the door before you bathe. If you stop answering, your family is told to open the door, even if your phone is dead.
+
+**Try it:** https://main.d3gfsuuvlgqspq.amplifyapp.com
+
+| Start a timer | It knocks, in Hindi or English | No answer: family is alerted | What to do |
+|---|---|---|---|
+| ![Start screen with check time and contacts](docs/images/1-start.jpg) | ![Hindi knock screen with one large I'm fine button](docs/images/2-knock.jpg) | ![Red alert: Asha isn't answering](docs/images/3-alert.jpg) | ![Rescue steps for the family](docs/images/4-rescue.jpg) |
+
+*खट-खट (khat-khat) is the sound of a knock in Hindi.*
+
+## The problem
+
+A gas geyser in a closed bathroom can fill it with carbon monoxide. You can't see or smell it, and people can collapse before they call for help.
+
+- Doctors described 24 people who became confused or unconscious during winter baths. [In every case the family had to break the door open](https://pmc.ncbi.nlm.nih.gov/articles/PMC2811986/). All 24 recovered.
+- Another hospital described a 25-year-old [found after an hour](https://pmc.ncbi.nlm.nih.gov/articles/PMC2823102/). He was left with lasting brain damage.
+
+An app can't remove the gas. It can shorten the time before someone notices.
+
+## How it works
+
+1. **Scan** the QR sticker on the bathroom door. The person bathing needs no app.
+2. **Start** a timer. The screen turns green only after the server confirms it.
+3. **Knock.** When time is up, the phone knocks and asks if you're okay. Tap "I'm fine" and the timer restarts.
+4. **Alert.** No answer for 45 seconds: the first contact gets a Telegram message. Nobody responds: the next contact does.
+5. **Claim.** Someone taps "I'm going", so the others know. If they don't confirm the person is safe within 3 minutes, everyone is alerted again.
+6. **Rescue steps.** Open the door, get them to fresh air, turn off the gas, call 112, don't stay inside.
+
+### Silence is the alarm
+
+The timer runs on AWS, not on the phone. A phone that is dead, locked or offline can't answer, and that is exactly what sets off the alert.
+
+## Built on AWS
+
+```mermaid
+flowchart LR
+    QR[QR sticker] --> Web[Web app<br/>Amplify]
+    Web --> Api[API Gateway] --> L1[API<br/>Lambda]
+    L1 <--> DB[(DynamoDB)]
+    L1 -- starts one per bath --> SF[Timer<br/>Step Functions]
+    SF -- wakes at each deadline --> L2[Alarm<br/>Lambda]
+    L2 <--> DB
+    L2 --> TG[Telegram] --> Family
+```
+
+| Service | What it does here |
+|---|---|
+| **Step Functions** | One timer per bath. It sleeps until the next deadline, then wakes the alarm. |
+| **Lambda** | The API, and the alarm rules. |
+| **DynamoDB** | Doors, contacts and the state of each bath. Finished baths are deleted after a week. |
+| **API Gateway** | Connects the web app and Telegram to Lambda. |
+| **Amplify Hosting** | Serves the web app. |
+| **Polly** | The recorded Hindi and English voices. |
+| **CloudFormation and SAM** | Describe the whole backend, so one command deploys it. |
+
+### Choices that matter
+
+| Choice | Why |
+|---|---|
+| Timers on the server | They keep running when the phone dies. |
+| Conditional writes | "I'm fine" and the alarm can arrive at the same moment. Only one can win. |
+| Alerts saved together with the state change | A crash can repeat a message but can't lose one. |
+| Starting twice gives one timer | A phone on a bad connection can safely try again. |
+| "I'm going" expires | The person who said it may never arrive. |
+| Plain rules, no AI in the alarm | A safety decision has to be predictable and testable. |
+
+The rules are in one file with no AWS code in it: [`core.py`](backend/khatkhat/core.py).
+
+## Does it work?
+
+We ran 100 timers on live AWS, including 60 phones that vanished and 20 people who answered at the last moment.
+
+| | First run | After a fix |
+|---|---|---|
+| Vanished phones whose family alert was triggered | 60 of 60 | 60 of 60 |
+| Latest alert | 29.3 s late | **1.09 s late** |
+
+The first run hit our account's limit of 10 Lambdas at once. [What went wrong, what we changed, and what this test does not prove](docs/RESULTS.md).
+
+## What it does not do
+
+- **It does not detect gas.** It only checks that you answer. It does not replace a carbon monoxide alarm, an open window, or moving the geyser outside.
+- It can't say how long a bath is safe. You choose the check time.
+- The phone has to be online to start a timer. If the server doesn't confirm, the screen says **NOT PROTECTED**.
+- Alerts need Telegram and an internet connection on the family's side. Phone calls would be the next step.
+
+## Try it in two minutes
+
+1. Open the [app](https://main.d3gfsuuvlgqspq.amplifyapp.com) and create a door.
+2. Add yourself as a contact, open the invite link in Telegram and tap **Start**.
+3. Click **Open timer** and add `?demo=1` to the end of the address. This adds a 20-second check.
+4. Start it, then don't answer. Turn on airplane mode if you like. The alert arrives after about 65 seconds.
+
+Please don't test with a geyser running, and don't tap **Call 112**: it is the real emergency number.
+
+## Run it yourself
+
+**On your computer, without AWS.** Needs Python 3.11 and Node 22.13, or newer. Alerts are printed in the terminal.
+
+```bash
+pip install -r backend/requirements-dev.txt
+python backend/local.py
+
+# in a second terminal
+npm --prefix web ci
+npm --prefix web run dev
+```
+
+**Tests**
+
+```bash
+python -m pytest backend
+npm --prefix web test
+```
+
+**On your own AWS account.** Sign in with `aws login`, create a bot with Telegram's BotFather, and copy `.env.example` to `.env` with its details. Set `REGION` at the top of `deploy.py` if yours is not Sydney.
+
+```bash
+python deploy.py     # deploys everything, and is safe to run again
+python simulate.py   # the 100-timer test
+```
+
+## What's in here
+
+| Path | |
+|---|---|
+| `backend/khatkhat/` | Alarm rules, API, storage, messages |
+| `backend/template.yaml` | The AWS resources |
+| `web/` | The web app, in React and TypeScript |
+| `docs/API.md` | How the two talk to each other |
+| `docs/RESULTS.md` | The 100-timer test |
+| `PLAN.md` | The plan we started from |
+
+## Credits
+
+Built by [Dhruv Gupta](https://github.com/dhruvgupta9) for Winter Hacks 2026 by WeMakeDevs and AWS.
+
+AI tools: **Claude Code** wrote the plan, the backend, the deployment and the tests, and reviewed the web app. **Codex** wrote most of the web app; the prompts are in `docs/`. The font is [Mukta](https://github.com/EkType/Mukta), under its [own licence](web/public/fonts/LICENSE).
