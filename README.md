@@ -139,4 +139,4 @@ python simulate.py   # the 100-timer test
 
 Built by [Dhruv Gupta](https://github.com/dhruvgupta9) for Winter Hacks 2026 by WeMakeDevs and AWS.
 
-AI tools: **Claude Code** wrote the plan, the backend, the deployment and the tests, and reviewed the web app. **Codex** wrote most of the web app; the prompts are in `docs/`. The font is [Mukta](https://github.com/EkType/Mukta), under its [own licence](web/public/fonts/LICENSE).
+The font is [Mukta](https://github.com/EkType/Mukta), under its [own licence](web/public/fonts/LICENSE).

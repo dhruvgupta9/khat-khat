@@ -1,4 +1,4 @@
-Second round on the Khat-Khat web app in `web/`. The first round was good. Claude reviewed it and made small changes, so read the current code before you edit. `docs/API.md` is still the contract.
+Second round on the Khat-Khat web app in `web/`. The first round was good. It was reviewed and changed a little, so read the current code before you edit. `docs/API.md` is still the contract.
 
 ## Rules
 
@@ -6,7 +6,7 @@ Second round on the Khat-Khat web app in `web/`. The first round was good. Claud
 - Keep the existing style and structure. Make the smallest change that solves each item.
 - All text goes in `strings.ts` in both languages. Hindi must not assume the user's gender.
 
-## Already changed by Claude: keep this behaviour
+## Already changed: keep this behaviour
 
 - If polling returns `not_found`, the bather sees "NOT PROTECTED" and can start again, never a running timer.
 - "Start again" appears when the server clearly refused the start, and in `UNRESOLVED`.

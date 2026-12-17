@@ -76,19 +76,13 @@ Aim: submit on **Saturday 19 Dec**. Sunday is spare time, not work time.
 
 | When | Work | Done when |
 |---|---|---|
-| **Thu 17 evening** | Backend (Claude), screens (Codex), AWS and Telegram setup (you) | An unanswered test on AWS sends a Telegram alert |
+| **Thu 17 evening** | Backend, screens, AWS and Telegram setup | An unanswered test on AWS sends a Telegram alert |
 | **Fri 18 daytime** | Review the screens, deploy them, fix problems | Full flow works on two real phones |
 | **Fri 18 evening** | Hindi voice, 100 simulated sessions on AWS, 3 people try it | Someone new can use it without help |
 | **Sat 19 morning** | Film and edit the video, finish the writeup | Links open in a signed-out browser |
 | **Sat 19 afternoon** | Submit | Confirmation received |
 
 **If we fall behind:** drop the photo check first, then polish. Never drop the phone-dead case or the video.
-
-## Who does what
-
-- **Claude:** backend, AWS, tests, and reviewing everything Codex writes.
-- **Codex:** the web app in `web/`, from `docs/CODEX_FRONTEND_PROMPT.md`.
-- **You:** accounts and keys, real phones, testers, filming.
 
 ## Proof to collect
 
@@ -114,4 +108,4 @@ Run 100 simulated sessions with short timers, including phones that vanish and a
 - [ ] Public repo with regular commits from 17-20 Dec
 - [ ] YouTube video under 3 minutes, public or unlisted, showing AWS
 - [ ] Writeup: problem, build, where AWS fits, limits, sources
-- [ ] AI tools listed, including Claude Code
+- [ ] AI tools listed in the writeup
