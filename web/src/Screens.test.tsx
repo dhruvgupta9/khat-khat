@@ -124,6 +124,68 @@ it('resumes with the original key after reload without another start', async () 
   expect(button("I'm fine")).toBeTruthy()
 })
 
+function suspendedAudio() {
+  const hit = vi.fn()
+  const soundNode = {
+    connect: () => soundNode, start: hit, stop: vi.fn(), frequency: { value: 0 },
+    gain: { setValueAtTime: vi.fn(), linearRampToValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() },
+  }
+  const audio = {
+    state: 'suspended', currentTime: 0, sampleRate: 44100,
+    resume: vi.fn(async () => { audio.state = 'running' }),
+    close: vi.fn(async () => {}), onstatechange: () => {},
+    createBuffer: () => ({ getChannelData: () => new Float32Array(10) }),
+    createBufferSource: vi.fn(() => soundNode), createBiquadFilter: () => soundNode,
+    createGain: () => soundNode, createOscillator: () => soundNode,
+  }
+  vi.stubGlobal('AudioContext', class { constructor() { return audio } })
+  return audio
+}
+
+it('offers sound on reload during a knock and plays immediately after a tap', async () => {
+  await start()
+  await show(null)
+  const audio = suspendedAudio()
+  fetchMock.mockImplementation(async url => String(url).endsWith('.mp3')
+    ? json({}, 404) : json({ ...session, state: 'KNOCKING' }))
+  await show()
+  expect(button("I'm fine")).toBeTruthy()
+  expect(audio.createBufferSource).not.toHaveBeenCalled()
+  await click('Sound is off. Tap to turn it on')
+  expect(audio.resume).toHaveBeenCalled()
+  expect(node.textContent).not.toContain('Sound is off')
+  expect(audio.createBufferSource).toHaveBeenCalledTimes(2)
+
+  await act(async () => { audio.state = 'suspended'; audio.onstatechange() })
+  expect(node.textContent).toContain('Sound is off')
+  await act(async () => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'a' })) })
+  expect(node.textContent).not.toContain('Sound is off')
+})
+
+it('keeps the timer usable without AudioContext and explains the limitation', async () => {
+  vi.stubGlobal('AudioContext', undefined)
+  await start()
+  expect(node.textContent).toContain('Sound is not available on this phone')
+  expect(node.textContent).not.toContain('Tap to turn it on')
+  expect(button("I'm out").disabled).toBe(false)
+})
+
+it('previews one pair of knocks and a voice without sending any request or starting a session', async () => {
+  const audio = suspendedAudio()
+  const speak = vi.fn()
+  vi.stubGlobal('speechSynthesis', { speak, cancel: vi.fn() })
+  vi.stubGlobal('SpeechSynthesisUtterance', class { constructor(public text: string) {} })
+  await prepare()
+  fetchMock.mockClear()
+  await click('Test the sound')
+  await act(async () => { await vi.advanceTimersByTimeAsync(5000) })
+  expect(audio.createBufferSource).toHaveBeenCalledTimes(2)
+  expect(speak).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ text: 'Khat khat. Are you okay?' }))
+  expect(fetchMock).not.toHaveBeenCalled()
+  expect(localStorage.getItem('kk:timer:bath')).toBeNull()
+  expect(button('Start').disabled).toBe(false)
+})
+
 it('refetches immediately on 409 wrong_state and renders the server decision', async () => {
   await start()
   fetchMock.mockReset().mockResolvedValueOnce(json({ error: 'wrong_state' }, 409))
@@ -230,6 +292,7 @@ it('keeps the rescue instructions and safe action when another contact claims', 
   fetchMock.mockResolvedValueOnce(json(family))
   await show(<Family id="s1" token="family-token" />)
   expect(node.textContent).toContain('45 sec ago')
+  expect(node.querySelector('a')?.href).toBe('tel:112')
   expect(fetchMock.mock.calls[0][1]?.headers).toEqual({ Authorization: 'Bearer family-token' })
   fetchMock.mockResolvedValueOnce(json({ error: 'already_claimed' }, 409))
     .mockResolvedValueOnce(json({ ...family, state: 'CLAIMED', claimedBy: { id: 'c2', name: 'Dev' } }))

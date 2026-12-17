@@ -3,7 +3,7 @@ import { sessionApi, ApiError, doorPath, read, reason, save, type Failure, type 
 import { useDoor } from './useDoor'
 import { clock, useSession, type Sample } from './useSession'
 import { ErrorNote, Icon, Page, useWords, Waiting } from './ui'
-import { unlockAudio, useKnock, useWakeLock } from './knock'
+import { playKnock, useAudio, useKnock, useWakeLock, type Sound } from './knock'
 
 interface RecordOfStart {
   body: StartBody
@@ -19,7 +19,8 @@ export function Bather({ door }: { door: string }) {
   const [saved, setSaved] = useState(() => read<RecordOfStart | null>(storageKey, null))
   const [failure, setFailure] = useState<Failure>('interrupted')
   const [starting, setStarting] = useState(false)
-  const { t, lang, useDefault: setLanguage } = useWords()
+  const { t, useDefault: setLanguage } = useWords()
+  const sound = useAudio()
   const { acquire, release } = useWakeLock()
   const confirmed = saved?.confirmed
 
@@ -43,7 +44,7 @@ export function Bather({ door }: { door: string }) {
 
   async function start(bather: string, checkAfterSeconds: number) {
     if (starting) return
-    unlockAudio(lang)
+    sound.enable()
     void acquire()
     setStarting(true)
     try {
@@ -79,7 +80,7 @@ export function Bather({ door }: { door: string }) {
 
   if (starting) return <Page layout="column center"><h1 role="status">{t.starting}</h1></Page>
   if (saved && confirmed) return <LiveBather initial={confirmed} token={saved.body.batherKey}
-    remember={remember} again={forget} />
+    remember={remember} again={forget} sound={sound} />
   if (saved || failure === 'secure') return <Page tone="danger" layout="column center">
     <Icon name="alert" /><h1 role="alert">{t.failed}</h1>
     <ErrorNote error={failure} />
@@ -88,45 +89,64 @@ export function Bather({ door }: { door: string }) {
     </button>
     {refused.includes(failure) && <button onClick={forget}>{t.again}</button>}
   </Page>
-  return <Before door={door} start={start} />
+  return <Before door={door} start={start} sound={sound} />
 }
 
-function Before({ door: id, start }: { door: string; start: (name: string, seconds: number) => void }) {
+function Before({ door: id, start, sound }: {
+  door: string; start: (name: string, seconds: number) => void; sound: Sound
+}) {
   const { door, error, refresh } = useDoor(id)
-  const { t } = useWords()
+  const { t, lang } = useWords()
   const [name, setName] = useState(() => read(nameKey, ''))
   const [seconds, setSeconds] = useState(480)
+  const stopPreview = useRef<() => void>(undefined)
+  useEffect(() => () => stopPreview.current?.(), [])
   const times = [300, 480, 600, 900]
   if (new URLSearchParams(location.search).get('demo') === '1') times.push(20, 30)
   if (!door) return <Waiting error={error} retry={refresh} />
   const linked = door.contacts.filter(c => c.linked)
+  function preview() {
+    stopPreview.current?.()
+    const audio = sound.enable()
+    if (audio) stopPreview.current = playKnock(audio, lang)
+  }
+
   function submit(e: FormEvent) {
     e.preventDefault()
     if (name.trim() && linked.length) start(name.trim(), seconds)
   }
 
-  return <Page><form className="stack" onSubmit={submit}>
-    <h1>{door.name}</h1>
-    <label>{t.name}
-      <input autoComplete="given-name" required maxLength={60} value={name} onChange={e => setName(e.target.value)} />
-    </label>
-    <fieldset><legend>{t.check}</legend>
-      <div className="times">{times.map(value => <button key={value} type="button"
-        aria-pressed={value === seconds} onClick={() => setSeconds(value)}>
-        {value < 60 ? value : value / 60} {value < 60 ? t.second : t.minute}
-      </button>)}</div>
-    </fieldset>
-    <div className="reminders">
-      <label><input type="checkbox" />{t.window}</label>
-      <label><input type="checkbox" />{t.unlocked}</label>
-    </div>
-    <ErrorNote error={error} />
-    {linked.length > 0
-      ? <p>{t.who} <strong>{linked.map(c => c.name).join(', ')}</strong></p>
-      : <div role="status"><p>{t.no_contacts}</p><button onClick={refresh} type="button">{t.retry}</button></div>}
-    <p className="hint"><Icon name="info" />{t.disclaimer}</p>
-    <button className="primary" disabled={!name.trim() || !linked.length}><Icon name="clock" />{t.start}</button>
-  </form></Page>
+  return <Page layout="column check-in">
+    <form id="check-in" className="stack check-fields" onSubmit={submit}>
+      <h1>{door.name}</h1>
+      <label>{t.name}
+        <input autoComplete="given-name" required maxLength={60} value={name} onChange={e => setName(e.target.value)} />
+      </label>
+      <fieldset><legend>{t.check}</legend>
+        <div className="times">{times.map(value => <button key={value} type="button"
+          aria-pressed={value === seconds} onClick={() => setSeconds(value)}>
+          {value < 60 ? value : value / 60} {value < 60 ? t.second : t.minute}
+        </button>)}</div>
+      </fieldset>
+      <div className="reminders">
+        <label><input type="checkbox" />{t.window}</label>
+        <label><input type="checkbox" />{t.unlocked}</label>
+      </div>
+      <ErrorNote error={error} />
+      {linked.length > 0
+        ? <p>{t.who} <strong>{linked.map(c => c.name).join(', ')}</strong></p>
+        : <div role="status"><p>{t.no_contacts}</p><button onClick={refresh} type="button">{t.retry}</button></div>}
+      {sound.unavailable ? <p role="status">{t.soundUnavailable}</p> :
+        <div className="sound-test">
+          <button type="button" onClick={preview}>{t.testSound}</button>
+          <p>{t.volume}</p>
+        </div>}
+      <p className="hint"><Icon name="info" />{t.disclaimer}</p>
+    </form>
+    <button form="check-in" className="primary" disabled={!name.trim() || !linked.length}>
+      <Icon name="clock" />{t.start}
+    </button>
+  </Page>
 }
 
 function Hold({ onHelp, busy }: { onHelp: () => void; busy: boolean }) {
@@ -170,8 +190,8 @@ function Status({ lost, error, busy }: { lost: boolean; error?: Failure; busy: b
   </>
 }
 
-function LiveBather({ initial, token, remember, again }: {
-  initial: NonNullable<RecordOfStart['confirmed']>; token: string
+function LiveBather({ initial, token, remember, again, sound }: {
+  initial: NonNullable<RecordOfStart['confirmed']>; token: string; sound: Sound
   remember: (sample: Sample) => void; again: () => void
 }) {
   const { t, lang } = useWords()
@@ -189,7 +209,8 @@ function LiveBather({ initial, token, remember, again }: {
   const running = s.state === 'ARMED' && !knocking
   const done = s.state === 'SAFE'
   const alarm = s.state === 'ALERTING' || s.state === 'CLAIMED'
-  useKnock(!gone && (knocking || alarm), lang)
+  const open = !gone && !done && s.state !== 'UNRESOLVED'
+  useKnock(open, knocking || alarm, lang, sound)
   const tone = running ? 'running' : knocking ? 'knocking' : done ? '' : 'danger'
   const title = running ? t.running : knocking ? t.knock : done ? t.ended : alarm ? t.alerted : t.urgent
 
@@ -201,10 +222,14 @@ function LiveBather({ initial, token, remember, again }: {
 
   return <Page tone={tone} layout="column center">
     <Status {...live} />
+    {open && !sound.running && (sound.unavailable
+      ? <p role="status">{t.soundUnavailable}</p>
+      : <button onClick={sound.enable}>{t.soundOff}</button>)}
     <p className="place">{s.place} · {s.bather}</p>
     <h1 aria-live="assertive">{title}</h1>
     {running && <>
       <div><div className="digits" role="timer">{clock(left)}</div><p>{t.until}</p></div>
+      <p>{t.volume}</p>
       <button className="primary" disabled={busy} onClick={() => act('out')}>{t.out}</button>
       <Hold busy={busy} onHelp={() => act('help')} />
     </>}
@@ -260,6 +285,7 @@ export function Family({ id, token }: { id: string; token: string }) {
     {alerting && <>
       {last?.type === 'KNOCK' && <p role="timer">{t.ago(ago)}</p>}
       <button className="primary large" disabled={busy} onClick={() => act('claim')}>{t.going}</button>
+      <a href="tel:112">{t.call}</a>
     </>}
     {mine && <p>{t.expires} <strong role="timer">{clock(s.deadline - now)}</strong></p>}
     {(claimed || unresolved) && <>
