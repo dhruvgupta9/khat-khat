@@ -142,18 +142,31 @@ def start_tunnel():
     return process, wait_for("The tunnel", address, 60)
 
 
-def check_tunnel(web_url):
-    """A new address takes a minute or so to work. Asking for it too early makes the network remember
-    that it does not exist, so this first asks Cloudflare whether it is known."""
-    host = web_url.removeprefix("https://")
-
-    def known():
-        question = urllib.request.Request(f"https://cloudflare-dns.com/dns-query?name={host}&type=A",
-                                          headers={"Accept": "application/dns-json"})
-        with urllib.request.urlopen(question, timeout=10) as reply:
-            return json.load(reply)["Answer"]
-    wait_for("The web address", known, 180)
-    wait_for("The web address", lambda: urllib.request.urlopen(web_url, timeout=10).close(), 180)
+def announce_tunnel(web_url):
+    """Prints the address once phones can use it, usually after a minute but sometimes after many.
+    Asking for it too early makes the network remember that it does not exist, so this first asks
+    Cloudflare whether it is known."""
+    question = urllib.request.Request(
+        f"https://cloudflare-dns.com/dns-query?name={web_url.removeprefix('https://')}&type=A",
+        headers={"Accept": "application/dns-json"})
+    start, known = time.time(), False
+    reminder = start + 60
+    while True:
+        try:
+            if not known:
+                with urllib.request.urlopen(question, timeout=10) as reply:
+                    known = "Answer" in json.load(reply)
+            if known:
+                urllib.request.urlopen(web_url, timeout=10).close()
+                print(f"\nReady for phones too. Open this on the computer and on phones:\n  {web_url}\n  {web_url}/demo\n",
+                      flush=True)
+                return
+        except (OSError, ValueError, http.client.HTTPException):
+            pass
+        if time.time() > reminder:
+            print(f"  Phone address: still waiting for Cloudflare ({round((time.time() - start) / 60)} min)", flush=True)
+            reminder += 60
+        time.sleep(3)
 
 
 def start_containers():
@@ -312,11 +325,14 @@ def main():
                 webhook = deploy.telegram(token, "getWebhookInfo")["url"]
                 deploy.telegram(token, "deleteWebhook")
                 forever(telegram_inbox(values))
-                check_tunnel(web_url)
             forever(show_timers(timer), 0.5)
             forever(watchdog, 60)
-            print(f"\nReady. Open this{' on the computer and on phones' if phones else ''}:\n  {web_url}\n  {web_url}/demo\n"
+            local = f"http://localhost:{WEB}"
+            print(f"\nReady on this computer:\n  {local}\n  {local}/demo\n"
                   "Leave this window open. Ctrl+C stops everything.\n", flush=True)
+            if phones:
+                print("The address for phones is being set up. It will appear here when it works.", flush=True)
+                threading.Thread(target=announce_tunnel, args=(web_url,), daemon=True).start()
             while all(p.poll() is None for p in processes):
                 time.sleep(1)
             print("Something stopped by itself. See the logs in .local.")
