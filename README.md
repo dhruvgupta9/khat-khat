@@ -107,10 +107,19 @@ Please don't test with a geyser running, and don't tap **Call 112**: it is the r
 
 ## Run it yourself
 
-**On your computer, without AWS.** Needs Python 3.11 and Node 22.13, or newer. Alerts are printed in the terminal.
+**On your computer, with AWS's own local tools.** No AWS account needed. [SAM CLI](https://github.com/aws/aws-sam-cli) runs the same Lambda code and template that we deploy, next to DynamoDB Local and Step Functions Local. You also need Docker, Python 3.13, Node 22.13 or newer, and cloudflared.
 
 ```bash
 pip install -r backend/requirements-dev.txt
+python run_local.py --pc-only   # open http://localhost:5200/demo
+python run_local.py             # also phones and Telegram, needs .env (see below)
+```
+
+Without `--pc-only` it prints a temporary public web address, so phones can open the app. Two things stand in for AWS there: the script wakes the watchdog instead of EventBridge, and serves the web app instead of Amplify.
+
+**Quick version for working on the web app.** No Docker, and alerts are printed in the terminal.
+
+```bash
 python backend/local.py
 
 # in a second terminal
@@ -138,6 +147,7 @@ python simulate.py   # the 100-timer test
 |---|---|
 | `backend/khatkhat/` | Alarm rules, API, storage, messages |
 | `backend/template.yaml` | The AWS resources |
+| `deploy.py`, `run_local.py` | Run it on AWS, or on your computer |
 | `web/` | The web app, in React and TypeScript |
 | `docs/API.md` | How the two talk to each other |
 | `docs/RESULTS.md` | The 100-timer test |

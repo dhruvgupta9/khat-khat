@@ -50,7 +50,7 @@ def api(event, context):
         body = json.loads(raw)
     except ValueError:
         return reply(400, {"error": "bad_request", "message": "Invalid JSON."})
-    headers, path = event["headers"], event["rawPath"]
+    headers, path = {k.lower(): v for k, v in event["headers"].items()}, event["rawPath"]
     if path == "/telegram":
         given = headers.get("x-telegram-bot-api-secret-token", "")
         if not hmac.compare_digest(given.encode(), os.environ["WEBHOOK_SECRET"].encode()):

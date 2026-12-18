@@ -1,4 +1,5 @@
 pytest
 boto3
+pyyaml
 moto[dynamodb,stepfunctions]
 cfn-lint

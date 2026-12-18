@@ -76,17 +76,23 @@ def hosting():
     return app["appId"], f"https://{BRANCH}.{app['defaultDomain']}"
 
 
+def lambda_source(folder):
+    """A copy of only what Lambda needs."""
+    source = folder / "backend"
+    shutil.copytree(ROOT / "backend" / "khatkhat", source / "khatkhat",
+                    ignore=shutil.ignore_patterns("__pycache__"))
+    for name in ("template.yaml", "timer.asl.json"):
+        shutil.copy(ROOT / "backend" / name, source)
+    return source
+
+
 def backend(values, web_url, folder):
     account = aws("sts", "get-caller-identity")["Account"]
     bucket = f"khatkhat-deploy-{account}"
     if aws("s3api", "head-bucket", "--bucket", bucket, quiet=True) is None:
         aws("s3api", "create-bucket", "--bucket", bucket,
             "--create-bucket-configuration", f"LocationConstraint={REGION}")
-    source = folder / "backend"  # only what Lambda needs
-    shutil.copytree(ROOT / "backend" / "khatkhat", source / "khatkhat",
-                    ignore=shutil.ignore_patterns("__pycache__"))
-    for name in ("template.yaml", "timer.asl.json"):
-        shutil.copy(ROOT / "backend" / name, source)
+    source = lambda_source(folder)
     packaged = folder / "packaged.yaml"
     aws("cloudformation", "package", "--template-file", str(source / "template.yaml"),
         "--s3-bucket", bucket, "--output-template-file", str(packaged))

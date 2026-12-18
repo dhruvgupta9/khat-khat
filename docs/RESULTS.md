@@ -50,6 +50,10 @@ A watchdog runs every minute and looks for baths whose deadline passed more than
 
 On our first try it rescued nobody. DynamoDB was still building the index it reads, and the deployment had already said "Ready". Now the deployment waits until the watchdog works.
 
+## The same code on one computer
+
+`run_local.py` runs the same functions in SAM CLI, with DynamoDB Local and Step Functions Local. We killed 5 timers there too. The watchdog caught all 5, with the knock 51 s late and the family alert at most 0.15 s late.
+
 ## What this does not show
 
 - "Late" is measured up to the moment the server triggers the alert. It does not include the time Telegram takes to reach a phone.

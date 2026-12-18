@@ -59,7 +59,9 @@ export async function api<T>(path: string, { method = 'GET', body, key, created 
   })
   if (response.status !== (created ? 201 : 200)) {
     const data = await response.json().catch(() => null)
-    throw new ApiError(data?.error || (created ? 'unconfirmed' : 'busy'), response.status)
+    // A 404 without our error code did not come from our backend, so the backend is not there.
+    const unknown = created ? 'unconfirmed' : response.status === 404 ? 'network' : 'busy'
+    throw new ApiError(data?.error || unknown, response.status)
   }
   return response.json()
 }
