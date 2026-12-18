@@ -133,13 +133,32 @@ def start_tunnel():
     """A temporary https address, so that phones and Telegram links can reach this computer."""
     log, empty = FILES / "tunnel.log", FILES / "tunnel.yml"
     empty.write_text("")  # otherwise it would read the settings of someone's other tunnel
-    with log.open("w") as out:
-        process = subprocess.Popen(["cloudflared", "tunnel", "--config", str(empty), "--protocol", "http2",
-                                    "--no-autoupdate", "--url", f"http://127.0.0.1:{WEB}"], stdout=out, stderr=out)
+    for _ in range(10):  # it gives up at the first network problem, so start it again
+        with log.open("w") as out:
+            process = subprocess.Popen(["cloudflared", "tunnel", "--config", str(empty), "--protocol", "http2",
+                                        "--no-autoupdate", "--url", f"http://127.0.0.1:{WEB}"], stdout=out, stderr=out)
+        end = time.time() + 60
+        while process.poll() is None and time.time() < end:
+            found = re.search(r"https://[a-z0-9]+-[a-z0-9-]+\.trycloudflare\.com", log.read_text())
+            if found:
+                return process, found[0]
+            time.sleep(0.5)
+        stop(process)
+        print("  Could not reach Cloudflare, trying again...", flush=True)
+        time.sleep(5)
+    sys.exit("Could not reach Cloudflare. Check the internet connection, or use --pc-only.")
 
-    def address():
-        return re.search(r"https://[a-z0-9]+-[a-z0-9-]+\.trycloudflare\.com", log.read_text())[0]
-    return process, wait_for("The tunnel", address, 60)
+
+def telegram(token, method, **body):
+    """Like the one in deploy.py, but a short network problem does not end the run."""
+    for tries_left in reversed(range(10)):
+        try:
+            return deploy.telegram(token, method, **body)
+        except SystemExit:
+            if not tries_left:
+                raise
+            print("  Could not reach Telegram, trying again...", flush=True)
+            time.sleep(3)
 
 
 def announce_tunnel(web_url):
@@ -316,14 +335,15 @@ def main():
             create_table()
             timer = create_timer()
             print("3/4 Lambda functions, in SAM CLI...", flush=True)
-            docker("pull", "-q", LAMBDA_IMAGE)
+            if not docker("images", "-q", LAMBDA_IMAGE):
+                docker("pull", "-q", LAMBDA_IMAGE)
             processes += start_sam(Path(temp), values, web_url, timer)
             wait_for("The API", lambda: json.loads(call_api("GET", "/doors/none")[1])["error"], 240)
             wait_for("Lambda", watchdog, 240)
             print("4/4 Telegram...", flush=True)
             if phones:
-                webhook = deploy.telegram(token, "getWebhookInfo")["url"]
-                deploy.telegram(token, "deleteWebhook")
+                webhook = telegram(token, "getWebhookInfo")["url"]
+                telegram(token, "deleteWebhook")
                 forever(telegram_inbox(values))
             forever(show_timers(timer), 0.5)
             forever(watchdog, 60)
@@ -343,8 +363,8 @@ def main():
                 stop(process)
             clean()
             if webhook:  # give Telegram back to the AWS version
-                deploy.telegram(token, "setWebhook", url=webhook, secret_token=values["WEBHOOK_SECRET"],
-                                allowed_updates=["message"])
+                telegram(token, "setWebhook", url=webhook, secret_token=values["WEBHOOK_SECRET"],
+                         allowed_updates=["message"])
 
 
 if __name__ == "__main__":
