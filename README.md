@@ -6,6 +6,8 @@ Scan the sticker on the door before you bathe. If you stop answering, your famil
 
 **See it work in a minute:** https://main.d3gfsuuvlgqspq.amplifyapp.com/demo. You hold both phones, and can switch one off. No sign-up, no Telegram.
 
+**Watch the video** (2:20): https://youtu.be/_xjL_nEOCa8
+
 | Start a timer | It knocks, in Hindi or English | No answer: family is alerted | What to do |
 |---|---|---|---|
 | ![Start screen with check time and contacts](docs/images/1-start.jpg) | ![Hindi knock screen with one large I'm fine button](docs/images/2-knock.jpg) | ![Red alert: Asha isn't answering](docs/images/3-alert.jpg) | ![Rescue steps for the family](docs/images/4-rescue.jpg) |
