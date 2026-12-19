@@ -38,18 +38,9 @@ The timer runs on AWS, not on the phone. A phone that is dead, locked or offline
 
 ## Built on AWS
 
-```mermaid
-flowchart LR
-    QR[QR sticker] --> Web[Web app<br/>Amplify]
-    Web --> Api[API Gateway] --> L1[API<br/>Lambda]
-    L1 <--> DB[(DynamoDB)]
-    L1 -- starts one per bath --> SF[Timer<br/>Step Functions]
-    SF -- wakes at each deadline --> L2[Alarm<br/>Lambda]
-    L2 <--> DB
-    EB[Every minute<br/>EventBridge] --> W[Watchdog<br/>Lambda] -- finds missed alarms --> DB
-    W -- starts a new timer --> SF
-    L2 --> TG[Telegram] --> Family
-```
+![How a bath runs on AWS: the QR sticker opens the Amplify web app, which calls API Gateway and Lambda. Lambda starts a Step Functions timer, which wakes the alarm Lambda at each deadline, and that alerts the family on Telegram. DynamoDB keeps the state. EventBridge wakes a watchdog Lambda every minute, which finds missed alarms and starts a new timer.](docs/images/aws.png)
+
+*Yellow boxes run on AWS.*
 
 | Service | What it does here |
 |---|---|
